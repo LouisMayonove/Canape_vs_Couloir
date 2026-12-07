@@ -188,6 +188,7 @@
       ctx.strokeStyle = '#2f2a25'; ctx.lineWidth = 1.5; ctx.stroke();
     });
 
+    drawMeasures();
     drawScaleBar(ch);
   }
 
@@ -281,6 +282,90 @@
 
   let drag = null;
 
+  /* ---------- Outil de mesure : distance entre deux points ---------- */
+
+  const measure = { active: false, list: [], a: null, hover: null };
+
+  /** Point du plan sous le curseur, aimanté aux coins puis aux murs (Alt : sans aimant). */
+  function measurePoint(sx, sy, free) {
+    const [wx, wy] = s2w(sx, sy);
+    if (free) return { x: wx, y: wy, kind: 'free' };
+    const corners = state.polygon.slice();
+    const segs = [];
+    state.polygon.forEach((p, i) => segs.push([p, state.polygon[(i + 1) % state.polygon.length]]));
+    for (const o of state.obstacles) {
+      const c = [{ x: o.x, y: o.y }, { x: o.x + o.w, y: o.y }, { x: o.x + o.w, y: o.y + o.h }, { x: o.x, y: o.y + o.h }];
+      corners.push(...c);
+      c.forEach((p, i) => segs.push([p, c[(i + 1) % 4]]));
+    }
+    let best = null, bd = 10;
+    for (const p of corners) {
+      const [x, y] = w2s(p.x, p.y), d = Math.hypot(x - sx, y - sy);
+      if (d < bd) { bd = d; best = { x: p.x, y: p.y, kind: 'corner' }; }
+    }
+    if (best) return best;
+    bd = 8;
+    for (const [a, b] of segs) {
+      const dx = b.x - a.x, dy = b.y - a.y, l2 = dx * dx + dy * dy;
+      if (!l2) continue;
+      const t = Math.max(0, Math.min(1, ((wx - a.x) * dx + (wy - a.y) * dy) / l2));
+      const px = a.x + t * dx, py = a.y + t * dy;
+      const [x, y] = w2s(px, py), d = Math.hypot(x - sx, y - sy);
+      if (d < bd) { bd = d; best = { x: px, y: py, kind: 'wall' }; }
+    }
+    return best || { x: wx, y: wy, kind: 'free' };
+  }
+
+  const measureText = (a, b) => `${fmt(Math.hypot(b.x - a.x, b.y - a.y), 1)} cm`;
+
+  function setMeasureMode(on) {
+    measure.active = on;
+    measure.a = null; measure.hover = null;
+    $('#btnMeasure').classList.toggle('on', on);
+    canvas.classList.toggle('measuring', on);
+    $('#measureHint').hidden = !on;
+    requestDraw();
+  }
+
+  function updateMeasureUi() {
+    $('#btnMeasureClear').hidden = !measure.list.length;
+  }
+
+  function drawMeasures() {
+    const line = (a, b, dashed) => {
+      const [x1, y1] = w2s(a.x, a.y), [x2, y2] = w2s(b.x, b.y);
+      ctx.save();
+      ctx.strokeStyle = '#7b3fe4'; ctx.lineWidth = 2;
+      if (dashed) ctx.setLineDash([6, 4]);
+      ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+      ctx.setLineDash([]);
+      for (const [x, y] of [[x1, y1], [x2, y2]]) { ctx.beginPath(); ctx.arc(x, y, 4, 0, 2 * Math.PI); ctx.fillStyle = '#7b3fe4'; ctx.fill(); }
+      if (Math.hypot(x2 - x1, y2 - y1) > 2) {
+        const txt = measureText(a, b);
+        ctx.font = '700 12.5px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        const w = ctx.measureText(txt).width + 12, mx = (x1 + x2) / 2, my = (y1 + y2) / 2 - 14;
+        ctx.fillStyle = '#7b3fe4'; ctx.beginPath();
+        if (ctx.roundRect) ctx.roundRect(mx - w / 2, my - 10, w, 20, 10); else ctx.rect(mx - w / 2, my - 10, w, 20);
+        ctx.fill();
+        ctx.fillStyle = '#fff'; ctx.fillText(txt, mx, my + 0.5);
+      }
+      ctx.restore();
+    };
+    for (const m of measure.list) line(m.a, m.b, false);
+    if (measure.active && measure.a && measure.hover) line(measure.a, measure.hover, true);
+    if (measure.active && measure.hover) {
+      const [x, y] = w2s(measure.hover.x, measure.hover.y);
+      ctx.save(); ctx.strokeStyle = '#7b3fe4'; ctx.lineWidth = 2;
+      if (measure.hover.kind === 'corner') ctx.strokeRect(x - 6, y - 6, 12, 12);
+      else if (measure.hover.kind === 'wall') { ctx.beginPath(); ctx.arc(x, y, 6, 0, 2 * Math.PI); ctx.stroke(); }
+      else { ctx.beginPath(); ctx.moveTo(x - 7, y); ctx.lineTo(x + 7, y); ctx.moveTo(x, y - 7); ctx.lineTo(x, y + 7); ctx.stroke(); }
+      ctx.restore();
+    }
+  }
+
+  $('#btnMeasure').addEventListener('click', () => setMeasureMode(!measure.active));
+  $('#btnMeasureClear').addEventListener('click', () => { measure.list = []; measure.a = null; updateMeasureUi(); requestDraw(); });
+
   function eventPos(e) {
     const r = canvas.getBoundingClientRect();
     return [e.clientX - r.left, e.clientY - r.top];
@@ -312,6 +397,11 @@
   canvas.addEventListener('pointerdown', e => {
     if (e.button === 2) return;
     const [sx, sy] = eventPos(e), [wx, wy] = s2w(sx, sy);
+    if (measure.active) {
+      drag = { type: 'pan', sx, sy, ox: view.ox, oy: view.oy, moved: false, measureClick: true, alt: e.altKey };
+      canvas.setPointerCapture(e.pointerId);
+      return;
+    }
     const shape = displayShape();
     const editingStart = !(selected >= 0 && results[selected] && results[selected].man);
     const h = handlePos(shape, state.start);
@@ -334,6 +424,15 @@
   canvas.addEventListener('pointermove', e => {
     const [sx, sy] = eventPos(e), [wx, wy] = s2w(sx, sy);
     $('#coords').textContent = `x ${fmt(wx)} cm · y ${fmt(wy)} cm`;
+    if (measure.active) {
+      measure.hover = measurePoint(sx, sy, e.altKey);
+      if (measure.a) {
+        const a = measure.a, b = measure.hover;
+        $('#coords').textContent = `A → curseur : ${measureText(a, b)} (Δx ${fmt(Math.abs(b.x - a.x), 1)} · Δy ${fmt(Math.abs(b.y - a.y), 1)})`;
+      }
+      requestDraw();
+    }
+    if (drag && drag.measureClick && !drag.moved && Math.hypot(sx - drag.sx, sy - drag.sy) < 4) return;
     if (!drag) {
       const v = findVertex(sx, sy);
       if (v !== hoverVertex) { hoverVertex = v; requestDraw(); }
@@ -358,8 +457,15 @@
     requestDraw();
   });
 
-  const endDrag = () => {
+  const endDrag = e => {
     if (!drag) return;
+    if (drag.measureClick && !drag.moved && e && e.type === 'pointerup') {
+      const [sx, sy] = eventPos(e);
+      const p = measurePoint(sx, sy, e.altKey);
+      if (!measure.a) measure.a = p;
+      else { measure.list.push({ a: measure.a, b: p }); measure.a = null; updateMeasureUi(); }
+      requestDraw();
+    }
     if (drag.moved && drag.type !== 'pan') { save(); renderTables(); }
     drag = null;
     canvas.classList.remove('dragging');
@@ -380,7 +486,7 @@
   }, { passive: false });
 
   canvas.addEventListener('dblclick', e => {
-    if (running) return;
+    if (running || measure.active) return;
     const [sx, sy] = eventPos(e);
     const i = findEdge(sx, sy);
     if (i < 0) return;
@@ -391,6 +497,7 @@
 
   canvas.addEventListener('contextmenu', e => {
     e.preventDefault();
+    if (measure.active) { measure.a = null; requestDraw(); return; }
     if (running) return;
     const [sx, sy] = eventPos(e);
     const v = findVertex(sx, sy);
@@ -810,6 +917,14 @@
   });
   $('#animRange').addEventListener('input', e => { anim.frame = +e.target.value; anim.playing = false; updateAnimUi(); requestDraw(); });
   $('#animSpeed').addEventListener('change', e => { anim.speed = +e.target.value; });
+  document.addEventListener('keydown', e => {
+    if (e.target.matches('input, select, textarea')) return;
+    if (e.key === 'm' || e.key === 'M') { setMeasureMode(!measure.active); return; }
+    if (e.key === 'Escape' && measure.active) {
+      if (measure.a) { measure.a = null; requestDraw(); } else setMeasureMode(false);
+      return;
+    }
+  });
   document.addEventListener('keydown', e => {
     if (e.target.matches('input, select, textarea') || !currentFrames()) return;
     if (e.code === 'Space') { e.preventDefault(); $('#btnPlay').click(); }

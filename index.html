@@ -148,6 +148,12 @@
       <span><i class="sw block"></i>Blocage</span>
     </div>
     <div id="coords" class="coords"></div>
+    <div class="tools">
+      <button id="btnMeasure" title="Mesurer la distance entre deux points (touche M)">📏 Mesurer</button>
+      <button id="btnMeasureClear" hidden title="Effacer toutes les mesures">Effacer les mesures</button>
+    </div>
+    <div id="measureHint" class="measure-hint" hidden>Cliquez deux points pour mesurer. Aimanté aux coins (□) et aux murs (○) ; Alt : point libre.
+      Glisser : déplacer la vue · clic droit ou Échap : annuler le point en cours.</div>
     <div id="animBar" class="animbar" hidden>
       <button id="btnPlay" title="Lecture / pause (espace)">▶</button>
       <button id="btnPrev" title="Étape précédente">⏮</button>
@@ -179,6 +185,7 @@
     <li>Glisser un sommet / le meuble / l'arrivée / un obstacle : le déplacer.</li>
     <li>Double-clic sur un mur : ajouter un sommet. Clic droit sur un sommet : le supprimer.</li>
     <li>Poignée ronde devant le meuble : le faire tourner (Maj : par pas de 15°).</li>
+    <li>📏 Mesurer (touche M) : cliquez deux points pour afficher leur distance. Les points s'aimantent aux coins et aux murs (Alt pour un point libre).</li>
   </ul>
   <h3>Limites du modèle</h3>
   <ul>
