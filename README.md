@@ -1,14 +1,16 @@
 # Canapé vs Couloir 🛋️
 
 Application web (HTML/JS pur, sans dépendance ni compilation) pour savoir si un meuble
-peut passer dans un couloir étroit, et **quelles manœuvres faire** pour le faire entrer.
+peut passer dans **notre couloir** (palier de l'ascenseur → couloir commun → porte d'entrée
+→ entrée → appartement), et **quelles manœuvres faire** pour le faire entrer.
 
 ## Fonctionnement
 
-1. **Modélisation du couloir à l'échelle** (en cm) : un générateur de couloir type en L
-   (palier → porte d'entrée → couloir 1 → virage → couloir 2 → porte → pièce), puis un éditeur
-   de plan (sommets déplaçables, ajout/suppression de murs, obstacles fixes comme un radiateur).
-   La longueur de chaque mur s'affiche sur le plan pour comparer avec vos mesures.
+1. **Le plan du couloir, à l'échelle** (en cm), est défini dans `js/plan.js`, avec deux
+   variantes : « Plan actuel » et « Voisins gentils » (passage possible par la porte du voisin,
+   au fond du couloir). Les obstacles (battant de porte ouvert, placard en hauteur) sont inclus.
+   Le plan reste retouchable dans l'application (sommets, obstacles, variantes) ;
+   « ↺ Plan d'origine » revient à `js/plan.js`.
 2. **Le meuble** : parallélépipède (longueur × profondeur × hauteur) ou canapé d'angle en L.
    L'application essaie chaque **position de transport** autorisée : à plat, couché sur le
    dos/le flanc, debout. Une position plus haute que la hauteur libre (porte) est exclue.
@@ -58,7 +60,8 @@ node test/test-planner.js
 |---|---|
 | `index.html` | Page et panneaux de saisie |
 | `css/style.css` | Mise en forme |
-| `js/geometry.js` | Géométrie : murs, collisions exactes, formes de meubles, couloir type |
+| `js/plan.js` | Le plan du couloir (mesures, variantes, obstacles) |
+| `js/geometry.js` | Géométrie : murs, collisions exactes, formes de meubles |
 | `js/planner.js` | Recherche A* (x, y, θ), lissage, génération des manœuvres en français |
 | `js/app.js` | Plan interactif, éditeur, lancement des simulations, animation |
 | `test/test-planner.js` | Scénarios de test en Node.js |

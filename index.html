@@ -19,7 +19,7 @@
     <button id="btnFit" title="Recentrer la vue sur le plan">⤢ Ajuster la vue</button>
     <button id="btnExport" title="Télécharger le projet (JSON)">⬇ Exporter</button>
     <label class="btn" title="Charger un projet (JSON)">⬆ Importer<input type="file" id="fileImport" accept=".json,application/json" hidden></label>
-    <button id="btnReset" class="ghost" title="Revenir à l'exemple de départ">↺ Exemple</button>
+    <button id="btnReset" class="ghost" title="Revenir au plan d'origine du couloir">↺ Plan d'origine</button>
     <button id="btnHelp" class="ghost">? Aide</button>
   </div>
 </header>
@@ -29,8 +29,8 @@
     <!-- 1. Couloir -->
     <details class="panel" open>
       <summary><span class="num">1</span> Le couloir (plan à l'échelle)</summary>
-      <p class="hint">Le plan est le contour <b>intérieur</b> de l'espace où le meuble peut circuler (palier, couloir, pièce d'arrivée), en centimètres.
-        Mesurez les <b>passages libres</b> des portes (huisserie, chambranle et porte ouverte déduits).</p>
+      <p class="hint">Le plan de <b>notre couloir</b> est chargé : palier de l'ascenseur, couloir commun, porte d'entrée, entrée et appartement, en centimètres.
+        Les longueurs des murs s'affichent sur le plan. Vous pouvez corriger un sommet ou un obstacle si une mesure change ; « ↺ Plan d'origine » annule ces retouches.</p>
 
       <div class="variants">
         <label>Variante du plan
@@ -44,22 +44,6 @@
         <p class="hint small">Une variante est une autre version du plan (porte dégondée, passage par chez les voisins…). Le meuble, le départ et l'arrivée sont communs à toutes les variantes.</p>
       </div>
 
-      <details class="sub">
-        <summary>Générer un couloir type (en L)</summary>
-        <div class="grid2">
-          <label>Porte d'entrée (passage)<input type="number" data-bind="template.entryDoor" min="10" step="0.5"><i>cm</i></label>
-          <label>Épaisseur des murs<input type="number" data-bind="template.wall" min="1" step="0.5"><i>cm</i></label>
-          <label>Largeur couloir 1<input type="number" data-bind="template.w1" min="20" step="0.5"><i>cm</i></label>
-          <label>Longueur couloir 1<input type="number" data-bind="template.l1" min="20" step="1"><i>cm</i></label>
-          <label>Largeur couloir 2<input type="number" data-bind="template.w2" min="20" step="0.5"><i>cm</i></label>
-          <label>Longueur couloir 2<input type="number" data-bind="template.l2" min="20" step="1"><i>cm</i></label>
-          <label>Porte de la pièce (passage)<input type="number" data-bind="template.roomDoor" min="10" step="0.5"><i>cm</i></label>
-          <label>Palier : largeur × prof.<span class="pair"><input type="number" data-bind="template.landingW" min="40"><input type="number" data-bind="template.landingH" min="40"></span></label>
-          <label>Pièce : largeur × prof.<span class="pair"><input type="number" data-bind="template.roomW" min="40"><input type="number" data-bind="template.roomH" min="40"></span></label>
-        </div>
-        <button id="btnTemplate" class="wide">Générer ce plan (remplace le plan actuel)</button>
-        <p class="hint small">Couloir 1 : horizontal depuis la porte d'entrée. Couloir 2 : part vers le bas au bout du couloir 1 ; sa longueur se mesure depuis le mur du couloir 1.</p>
-      </details>
 
       <details class="sub">
         <summary>Sommets du plan (<span id="vertexCount">0</span>)</summary>
@@ -183,7 +167,7 @@
 <dialog id="help">
   <h2>Mode d'emploi</h2>
   <ol>
-    <li><b>Modélisez le couloir</b> : générez un couloir type puis ajustez-le, ou éditez les sommets un par un. Les longueurs des murs s'affichent sur le plan : comparez-les à vos mesures.</li>
+    <li><b>Le couloir est déjà modélisé</b> à partir de nos mesures. Choisissez la variante du plan (« Plan actuel » ou « Voisins gentils »). Si une mesure change, corrigez les sommets ou les obstacles.</li>
     <li><b>Décrivez le meuble</b> : dimensions hors tout (pieds et accoudoirs compris). Cochez les positions dans lesquelles il peut être porté.</li>
     <li><b>Placez le départ</b> (meuble bleu, sur le palier par exemple) et <b>l'arrivée</b> (cercle vert, dans la pièce).</li>
     <li><b>Lancez la simulation</b> : pour chaque position de transport, l'algorithme explore toutes les combinaisons de position et d'angle du meuble (au centimètre près) et cherche un chemin sans contact avec les murs.</li>
@@ -205,6 +189,7 @@
   <form method="dialog"><button class="primary">Compris</button></form>
 </dialog>
 
+<script src="js/plan.js"></script>
 <script src="js/geometry.js"></script>
 <script src="js/planner.js"></script>
 <script src="js/app.js"></script>

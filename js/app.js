@@ -3,27 +3,17 @@
   'use strict';
   const G = window.CVC_GEOM, P = window.CVC_PLAN, DEG = G.DEG;
   const $ = s => document.querySelector(s);
-  const STORAGE_KEY = 'canape-vs-couloir/v1';
+  const STORAGE_KEY = 'canape-vs-couloir/v2'; // v2 : le plan du couloir remplace l'exemple générique
   const PRECISION = { fast: { res: 2, ang: 3 }, normal: { res: 1, ang: 2 }, fine: { res: 1, ang: 1 } };
   const fmt = P.fmt;
 
   /* ============================ État ============================ */
 
-  const DEFAULT_TEMPLATE = { entryDoor: 88, wall: 10, w1: 95, l1: 320, w2: 90, l2: 260, roomDoor: 83, landingW: 260, landingH: 320, roomW: 320, roomH: 320 };
-
+  /** L'unique plan de l'application : le couloir défini dans js/plan.js (copie profonde). */
   function defaultState() {
-    const template = Object.assign({}, DEFAULT_TEMPLATE);
-    const gen = G.makeLCorridor(template);
-    return {
-      version: 1,
-      template,
-      polygon: gen.polygon,
-      obstacles: [],
-      furniture: { shape: 'rect', L: 200, P: 85, H: 80, D: 150, Pr: 85, mirror: false },
-      start: gen.start,
-      goal: gen.goal,
-      params: { margin: 1, clearH: 204, precision: 'normal', orient: { flat: true, side: true, upright: true } }
-    };
+    const p = JSON.parse(JSON.stringify(window.CVC_PLAN_COULOIR));
+    p.polygon = p.variants[p.variant].polygon;
+    return p;
   }
 
   function load() {
@@ -43,7 +33,6 @@
     const vi = variants.length ? Math.min(Math.max(0, s.variant | 0), variants.length - 1) : 0;
     return {
       version: 1,
-      template: Object.assign(d.template, s.template),
       variants: variants.length ? variants : null,
       variant: vi,
       polygon: variants.length ? variants[vi].polygon : toPoly(s.polygon),
@@ -431,11 +420,6 @@
   document.querySelectorAll('[data-bind]').forEach(el => {
     el.addEventListener('change', () => {
       const path = el.dataset.bind;
-      if (path.startsWith('template.')) {
-        const v = parseFloat(el.value);
-        if (isFinite(v)) setPath(state, path, v);
-        save(); return; // le gabarit n'est appliqué qu'avec le bouton « Générer »
-      }
       let v;
       if (el.type === 'checkbox') v = el.checked;
       else if (el.tagName === 'SELECT') v = el.value;
@@ -503,17 +487,6 @@
     const [cx, cy] = s2w(canvas.clientWidth / 2, canvas.clientHeight / 2);
     state.obstacles.push({ name: 'Radiateur', x: Math.round(cx - 40), y: Math.round(cy - 6), w: 80, h: 12, under: 0 });
     changed();
-  });
-
-  $('#btnTemplate').addEventListener('click', () => {
-    if (running) return;
-    const gen = G.makeLCorridor(state.template);
-    state.polygon = gen.polygon;
-    state.start = gen.start;
-    state.goal = gen.goal;
-    state.obstacles = [];
-    changed();
-    fitView();
   });
 
   /* ---------- Variantes du plan (ex. « Voisins gentils ») ---------- */
@@ -850,7 +823,7 @@
   $('#btnHelp').addEventListener('click', () => $('#help').showModal());
   $('#btnReset').addEventListener('click', () => {
     if (running) return;
-    if (!confirm("Remplacer le projet actuel par l'exemple de départ ?")) return;
+    if (!confirm("Revenir au plan d'origine du couloir ? Vos modifications (sommets, obstacles, meuble, variantes ajoutées) seront perdues.")) return;
     state = defaultState();
     changed(); fitView();
   });

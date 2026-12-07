@@ -278,44 +278,6 @@
     return finishShape(shape, parts, margin);
   };
 
-  /* ---------- Modèle de couloir paramétrique ---------- */
-
-  /**
-   * Palier → porte d'entrée → couloir 1 (horizontal) → virage à 90° → couloir 2 (vers le bas)
-   * → porte de la pièce → pièce.
-   */
-  G.makeLCorridor = function (t) {
-    const w = Math.max(1, t.wall);
-    const a = Math.max(20, t.w1), L1 = Math.max(t.l1, t.w2), b = Math.max(20, Math.min(t.w2, L1));
-    const L2 = Math.max(20, t.l2);
-    const e1 = Math.min(Math.max(10, t.entryDoor), a), e2 = Math.min(Math.max(10, t.roomDoor), b);
-    const lW = Math.max(40, t.landingW), lH = Math.max(e1, t.landingH);
-    const rW = Math.max(e2, t.roomW), rH = Math.max(40, t.roomH);
-    const d1 = (a - e1) / 2, cx = L1 - b / 2, yd = a + L2, yr = yd + w;
-    const raw = [
-      [0, 0], [L1, 0], [L1, yd], [cx + e2 / 2, yd], [cx + e2 / 2, yr], [cx + rW / 2, yr], [cx + rW / 2, yr + rH],
-      [cx - rW / 2, yr + rH], [cx - rW / 2, yr], [cx - e2 / 2, yr], [cx - e2 / 2, yd], [L1 - b, yd], [L1 - b, a],
-      [0, a], [0, d1 + e1], [-w, d1 + e1], [-w, a / 2 + lH / 2], [-w - lW, a / 2 + lH / 2], [-w - lW, a / 2 - lH / 2],
-      [-w, a / 2 - lH / 2], [-w, d1], [0, d1]
-    ];
-    const polygon = [];
-    for (const [x, y] of raw) {
-      const p = { x: Math.round(x * 10) / 10, y: Math.round(y * 10) / 10 };
-      const last = polygon[polygon.length - 1];
-      if (!last || last.x !== p.x || last.y !== p.y) polygon.push(p);
-    }
-    // supprime les sommets alignés (portes aussi larges que le couloir, etc.)
-    const clean = [];
-    for (let i = 0; i < polygon.length; i++) {
-      const p = polygon[(i - 1 + polygon.length) % polygon.length], q = polygon[i], r = polygon[(i + 1) % polygon.length];
-      if (orient(p.x, p.y, q.x, q.y, r.x, r.y) !== 0) clean.push(q);
-    }
-    return {
-      polygon: clean,
-      start: { x: Math.round(-w - lW / 2), y: Math.round(a / 2), th: 0 },
-      goal: { x: Math.round(cx), y: Math.round(yr + rH / 2), r: 40 }
-    };
-  };
 
   if (typeof module !== 'undefined' && module.exports) module.exports = G;
   else root.CVC_GEOM = G;
