@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Canapé vs Couloir — simulateur de déménagement</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <span class="logo">🛋️</span>
+    <div>
+      <h1>Canapé vs Couloir</h1>
+      <p>Est-ce que le meuble passe ? Modélisez le couloir à l'échelle, l'algorithme cherche les manœuvres.</p>
+    </div>
+  </div>
+  <div class="actions">
+    <button id="btnFit" title="Recentrer la vue sur le plan">⤢ Ajuster la vue</button>
+    <button id="btnExport" title="Télécharger le projet (JSON)">⬇ Exporter</button>
+    <label class="btn" title="Charger un projet (JSON)">⬆ Importer<input type="file" id="fileImport" accept=".json,application/json" hidden></label>
+    <button id="btnReset" class="ghost" title="Revenir à l'exemple de départ">↺ Exemple</button>
+    <button id="btnHelp" class="ghost">? Aide</button>
+  </div>
+</header>
+
+<main class="layout">
+  <aside class="sidebar">
+    <!-- 1. Couloir -->
+    <details class="panel" open>
+      <summary><span class="num">1</span> Le couloir (plan à l'échelle)</summary>
+      <p class="hint">Le plan est le contour <b>intérieur</b> de l'espace où le meuble peut circuler (palier, couloir, pièce d'arrivée), en centimètres.
+        Mesurez les <b>passages libres</b> des portes (huisserie, chambranle et porte ouverte déduits).</p>
+
+      <details class="sub" open>
+        <summary>Générer un couloir type (en L)</summary>
+        <div class="grid2">
+          <label>Porte d'entrée (passage)<input type="number" data-bind="template.entryDoor" min="10" step="0.5"><i>cm</i></label>
+          <label>Épaisseur des murs<input type="number" data-bind="template.wall" min="1" step="0.5"><i>cm</i></label>
+          <label>Largeur couloir 1<input type="number" data-bind="template.w1" min="20" step="0.5"><i>cm</i></label>
+          <label>Longueur couloir 1<input type="number" data-bind="template.l1" min="20" step="1"><i>cm</i></label>
+          <label>Largeur couloir 2<input type="number" data-bind="template.w2" min="20" step="0.5"><i>cm</i></label>
+          <label>Longueur couloir 2<input type="number" data-bind="template.l2" min="20" step="1"><i>cm</i></label>
+          <label>Porte de la pièce (passage)<input type="number" data-bind="template.roomDoor" min="10" step="0.5"><i>cm</i></label>
+          <label>Palier : largeur × prof.<span class="pair"><input type="number" data-bind="template.landingW" min="40"><input type="number" data-bind="template.landingH" min="40"></span></label>
+          <label>Pièce : largeur × prof.<span class="pair"><input type="number" data-bind="template.roomW" min="40"><input type="number" data-bind="template.roomH" min="40"></span></label>
+        </div>
+        <button id="btnTemplate" class="wide">Générer ce plan (remplace le plan actuel)</button>
+        <p class="hint small">Couloir 1 : horizontal depuis la porte d'entrée. Couloir 2 : part vers le bas au bout du couloir 1 ; sa longueur se mesure depuis le mur du couloir 1.</p>
+      </details>
+
+      <details class="sub">
+        <summary>Sommets du plan (<span id="vertexCount">0</span>)</summary>
+        <p class="hint small">Sur le plan : glissez un sommet pour le déplacer, double-cliquez sur un mur pour ajouter un sommet, clic droit sur un sommet pour le supprimer.</p>
+        <label class="check"><input type="checkbox" id="snapToggle" checked> Aimanter au centimètre près (5 cm avec Maj)</label>
+        <div class="tablewrap"><table class="vtable"><thead><tr><th>#</th><th>x (cm)</th><th>y (cm)</th><th></th></tr></thead><tbody id="vertexBody"></tbody></table></div>
+        <p id="polyWarning" class="warn" hidden></p>
+      </details>
+
+      <details class="sub">
+        <summary>Obstacles fixes (<span id="obsCount">0</span>)</summary>
+        <p class="hint small">Radiateur, meuble qui reste en place, colonne… (rectangles). Glissez-les sur le plan.</p>
+        <div class="tablewrap"><table class="vtable"><thead><tr><th>Nom</th><th>x</th><th>y</th><th>larg.</th><th>prof.</th><th></th></tr></thead><tbody id="obsBody"></tbody></table></div>
+        <button id="btnAddObs" class="wide ghost">+ Ajouter un obstacle</button>
+      </details>
+    </details>
+
+    <!-- 2. Meuble -->
+    <details class="panel" open>
+      <summary><span class="num">2</span> Le meuble</summary>
+      <label>Forme
+        <select data-bind="furniture.shape">
+          <option value="rect">Parallélépipède (canapé droit, armoire, matelas…)</option>
+          <option value="L">Canapé d'angle (en L)</option>
+        </select>
+      </label>
+      <div class="grid3">
+        <label>Longueur<input type="number" data-bind="furniture.L" min="1" step="0.5"><i>cm</i></label>
+        <label>Profondeur<input type="number" data-bind="furniture.P" min="1" step="0.5"><i>cm</i></label>
+        <label>Hauteur<input type="number" data-bind="furniture.H" min="1" step="0.5"><i>cm</i></label>
+      </div>
+      <div class="grid2" id="lFields">
+        <label>Profondeur côté retour<input type="number" data-bind="furniture.D" min="1" step="0.5"><i>cm</i></label>
+        <label>Largeur du retour<input type="number" data-bind="furniture.Pr" min="1" step="0.5"><i>cm</i></label>
+        <label class="check"><input type="checkbox" data-bind="furniture.mirror"> Retour de l'autre côté (miroir)</label>
+      </div>
+      <p class="hint small">Les extrémités <b class="tagA">A</b> et <b class="tagB">B</b> du meuble sont repérées sur le plan pour suivre les instructions.</p>
+      <fieldset>
+        <legend>Positions autorisées pour le transport</legend>
+        <label class="check"><input type="checkbox" data-bind="params.orient.flat"> À plat (position normale)</label>
+        <label class="check rectOnly"><input type="checkbox" data-bind="params.orient.side"> Couché sur le dos / le flanc</label>
+        <label class="check rectOnly"><input type="checkbox" data-bind="params.orient.upright"> Debout, sur une extrémité</label>
+      </fieldset>
+    </details>
+
+    <!-- 3. Départ / arrivée -->
+    <details class="panel" open>
+      <summary><span class="num">3</span> Départ et arrivée</summary>
+      <p class="hint small">Sur le plan : glissez le meuble bleu et sa poignée ronde pour le tourner ; glissez le cercle vert d'arrivée.</p>
+      <div class="grid3">
+        <label>Départ x<input type="number" data-bind="start.x" step="1"></label>
+        <label>Départ y<input type="number" data-bind="start.y" step="1"></label>
+        <label>Angle<input type="number" data-bind="start.th" step="1"><i>°</i></label>
+        <label>Arrivée x<input type="number" data-bind="goal.x" step="1"></label>
+        <label>Arrivée y<input type="number" data-bind="goal.y" step="1"></label>
+        <label>Rayon<input type="number" data-bind="goal.r" min="1" step="1"><i>cm</i></label>
+      </div>
+      <p class="hint small">Le meuble est arrivé quand son centre entre dans le cercle vert, quelle que soit son orientation.</p>
+    </details>
+
+    <!-- 4. Simulation -->
+    <details class="panel" open>
+      <summary><span class="num">4</span> Simulation</summary>
+      <div class="grid2">
+        <label>Jeu de sécurité (chaque côté)<input type="number" data-bind="params.margin" min="0" step="0.5"><i>cm</i></label>
+        <label>Hauteur libre la plus basse<input type="number" data-bind="params.clearH" min="1" step="1"><i>cm</i></label>
+      </div>
+      <label>Précision
+        <select data-bind="params.precision">
+          <option value="fast">Rapide — pas de 2 cm et 3°</option>
+          <option value="normal">Normale — pas de 1 cm et 2°</option>
+          <option value="fine">Fine — pas de 1 cm et 1° (plus lent)</option>
+        </select>
+      </label>
+      <p class="hint small">La hauteur libre est celle du passage le plus bas (souvent la porte : ~204 cm). Elle décide si le meuble peut être transporté debout ou couché sur le flanc.</p>
+      <div class="runrow">
+        <button id="btnRun" class="primary">▶ Lancer la simulation</button>
+        <button id="btnStop" class="danger" hidden>■ Arrêter</button>
+      </div>
+      <div id="progress" class="progress" hidden><div class="bar"><span id="progressBar"></span></div><p id="progressText"></p></div>
+    </details>
+
+    <!-- 5. Résultats -->
+    <details class="panel" open id="resultsPanel">
+      <summary><span class="num">5</span> Résultats</summary>
+      <div id="verdict" class="verdict empty">Lancez la simulation pour savoir si le meuble passe.</div>
+      <div id="resultCards"></div>
+      <div id="stepsWrap" hidden>
+        <h3 id="stepsTitle">Manœuvres</h3>
+        <ol id="steps" class="steps"></ol>
+      </div>
+    </details>
+  </aside>
+
+  <section class="stage">
+    <canvas id="plan"></canvas>
+    <div class="legend">
+      <span><i class="sw wall"></i>Murs</span>
+      <span><i class="sw start"></i>Départ</span>
+      <span><i class="sw goal"></i>Arrivée</span>
+      <span><i class="sw path"></i>Trajet</span>
+      <span><i class="sw block"></i>Blocage</span>
+    </div>
+    <div id="coords" class="coords"></div>
+    <div id="animBar" class="animbar" hidden>
+      <button id="btnPlay" title="Lecture / pause (espace)">▶</button>
+      <button id="btnPrev" title="Étape précédente">⏮</button>
+      <button id="btnNext" title="Étape suivante">⏭</button>
+      <input type="range" id="animRange" min="0" max="0" value="0">
+      <select id="animSpeed" title="Vitesse">
+        <option value="0.25">×0,25</option>
+        <option value="0.5" selected>×0,5</option>
+        <option value="1">×1</option>
+        <option value="2">×2</option>
+      </select>
+      <span id="animLabel"></span>
+    </div>
+  </section>
+</main>
+
+<dialog id="help">
+  <h2>Mode d'emploi</h2>
+  <ol>
+    <li><b>Modélisez le couloir</b> : générez un couloir type puis ajustez-le, ou éditez les sommets un par un. Les longueurs des murs s'affichent sur le plan : comparez-les à vos mesures.</li>
+    <li><b>Décrivez le meuble</b> : dimensions hors tout (pieds et accoudoirs compris). Cochez les positions dans lesquelles il peut être porté.</li>
+    <li><b>Placez le départ</b> (meuble bleu, sur le palier par exemple) et <b>l'arrivée</b> (cercle vert, dans la pièce).</li>
+    <li><b>Lancez la simulation</b> : pour chaque position de transport, l'algorithme explore toutes les combinaisons de position et d'angle du meuble (au centimètre près) et cherche un chemin sans contact avec les murs.</li>
+    <li>Si un chemin existe, il est simplifié en <b>manœuvres</b> (glisser, pivoter) que vous pouvez rejouer en animation. Sinon, le plan montre <b>l'endroit où le meuble se bloque</b>.</li>
+  </ol>
+  <h3>Sur le plan</h3>
+  <ul>
+    <li>Molette : zoom. Glisser dans le vide : déplacer la vue.</li>
+    <li>Glisser un sommet / le meuble / l'arrivée / un obstacle : le déplacer.</li>
+    <li>Double-clic sur un mur : ajouter un sommet. Clic droit sur un sommet : le supprimer.</li>
+    <li>Poignée ronde devant le meuble : le faire tourner (Maj : par pas de 15°).</li>
+  </ul>
+  <h3>Limites du modèle</h3>
+  <ul>
+    <li>Le meuble est vu de dessus : c'est un rectangle (ou un L) rigide. Les mouvements en 3D au milieu du couloir (basculer le canapé dans l'encadrement d'une porte, le passer « en hélice ») ne sont pas simulés : on choisit une position de transport (à plat, sur le flanc, debout) au départ et on la garde jusqu'à l'arrivée.</li>
+    <li>Le jeu de sécurité est ajouté de chaque côté du meuble. À 0 cm, un passage « au millimètre » est accepté : dans la réalité, prévoyez au moins 1 cm.</li>
+    <li>Un résultat « ne passe pas » vaut pour la précision choisie : en cas de doute, relancez en précision fine.</li>
+  </ul>
+  <form method="dialog"><button class="primary">Compris</button></form>
+</dialog>
+
+<script src="js/geometry.js"></script>
+<script src="js/planner.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

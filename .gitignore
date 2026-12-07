@@ -1,0 +1,7 @@
+# Photos du logement : ne pas publier
+*.heic
+*.HEIC
+*.jpg
+*.jpeg
+*.JPG
+*.JPEG
