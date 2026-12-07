@@ -5,3 +5,8 @@
 *.jpeg
 *.JPG
 *.JPEG
+
+# Plans et croquis du logement
+projets/
+schema*.png
+schema*.svg

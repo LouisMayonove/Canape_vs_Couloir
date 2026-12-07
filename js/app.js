@@ -36,11 +36,18 @@
 
   function mergeDefaults(s) {
     const d = defaultState();
+    const toPoly = pts => pts.map(p => ({ x: +p.x, y: +p.y }));
+    const variants = Array.isArray(s.variants)
+      ? s.variants.filter(v => v && Array.isArray(v.polygon) && v.polygon.length >= 3).map(v => ({ name: String(v.name || 'Variante'), polygon: toPoly(v.polygon) }))
+      : [];
+    const vi = variants.length ? Math.min(Math.max(0, s.variant | 0), variants.length - 1) : 0;
     return {
       version: 1,
       template: Object.assign(d.template, s.template),
-      polygon: s.polygon.map(p => ({ x: +p.x, y: +p.y })),
-      obstacles: (s.obstacles || []).map(o => ({ name: o.name || 'Obstacle', x: +o.x, y: +o.y, w: +o.w, h: +o.h })),
+      variants: variants.length ? variants : null,
+      variant: vi,
+      polygon: variants.length ? variants[vi].polygon : toPoly(s.polygon),
+      obstacles: (s.obstacles || []).map(o => ({ name: o.name || 'Obstacle', x: +o.x, y: +o.y, w: +o.w, h: +o.h, under: +o.under || 0 })),
       furniture: Object.assign(d.furniture, s.furniture),
       start: Object.assign(d.start, s.start),
       goal: Object.assign(d.goal, s.goal),
@@ -49,7 +56,12 @@
   }
 
   let state = load() || defaultState();
-  const save = () => { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) { /* quota */ } };
+  const save = () => {
+    // le plan affiché est celui de la variante active
+    if (state.variants && state.variants[state.variant]) state.variants[state.variant].polygon = state.polygon;
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) { /* quota */ }
+  };
+  const variantName = () => (state.variants && state.variants[state.variant] ? state.variants[state.variant].name : 'Plan de base');
 
   let results = [];        // une entrée par position de transport
   let selected = -1;       // résultat affiché
@@ -133,12 +145,15 @@
     // obstacles
     for (const o of state.obstacles) {
       const [x, y] = w2s(o.x, o.y);
-      ctx.fillStyle = 'rgba(120,108,95,.35)'; ctx.strokeStyle = '#6d6257'; ctx.lineWidth = 1.5;
+      const high = o.under > 0;
+      ctx.fillStyle = high ? 'rgba(47,111,219,.14)' : 'rgba(120,108,95,.35)'; ctx.strokeStyle = high ? '#2f6fdb' : '#6d6257'; ctx.lineWidth = 1.5;
+      if (high) ctx.setLineDash([5, 3]);
       ctx.fillRect(x, y, o.w * view.scale, o.h * view.scale);
       ctx.strokeRect(x, y, o.w * view.scale, o.h * view.scale);
+      ctx.setLineDash([]);
       if (o.w * view.scale > 40) {
         ctx.fillStyle = '#4a4239'; ctx.font = '11px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        ctx.fillText(o.name || '', x + o.w * view.scale / 2, y + o.h * view.scale / 2);
+        ctx.fillText((o.name || '') + (high ? ` (≥ ${fmt(o.under)} cm)` : ''), x + o.w * view.scale / 2, y + o.h * view.scale / 2);
       }
     }
 
@@ -442,7 +457,7 @@
     const ob = $('#obsBody');
     ob.innerHTML = state.obstacles.map((o, i) =>
       `<tr><td><input type="text" data-oi="${i}" data-k="name" value="${escapeHtml(o.name || '')}"></td>` +
-      ['x', 'y', 'w', 'h'].map(k => `<td><input type="number" step="0.5" data-oi="${i}" data-k="${k}" value="${Math.round(o[k] * 10) / 10}"></td>`).join('') +
+      ['x', 'y', 'w', 'h', 'under'].map(k => `<td><input type="number" step="0.5" data-oi="${i}" data-k="${k}" value="${Math.round((o[k] || 0) * 10) / 10}"${k === 'under' ? ' title="Hauteur du dessous (0 = du sol au plafond)"' : ''}></td>`).join('') +
       `<td><button data-del-o="${i}" title="Supprimer">✕</button></td></tr>`).join('');
     $('#obsCount').textContent = state.obstacles.length;
 
@@ -486,7 +501,7 @@
   });
   $('#btnAddObs').addEventListener('click', () => {
     const [cx, cy] = s2w(canvas.clientWidth / 2, canvas.clientHeight / 2);
-    state.obstacles.push({ name: 'Radiateur', x: Math.round(cx - 40), y: Math.round(cy - 6), w: 80, h: 12 });
+    state.obstacles.push({ name: 'Radiateur', x: Math.round(cx - 40), y: Math.round(cy - 6), w: 80, h: 12, under: 0 });
     changed();
   });
 
@@ -501,11 +516,59 @@
     fitView();
   });
 
+  /* ---------- Variantes du plan (ex. « Voisins gentils ») ---------- */
+
+  function ensureVariants() {
+    if (!state.variants || !state.variants.length) { state.variants = [{ name: 'Plan de base', polygon: state.polygon }]; state.variant = 0; }
+    state.variants[state.variant].polygon = state.polygon;
+  }
+
+  function renderVariants() {
+    const vs = state.variants && state.variants.length ? state.variants : [{ name: 'Plan de base' }];
+    const sel = $('#variantSelect');
+    sel.innerHTML = vs.map((v, i) => `<option value="${i}">${escapeHtml(v.name)}</option>`).join('');
+    sel.value = String(state.variants ? state.variant : 0);
+    $('#btnVarDel').disabled = !(state.variants && state.variants.length > 1);
+  }
+
+  function selectVariant(i) {
+    ensureVariants();
+    state.variant = Math.min(Math.max(0, i), state.variants.length - 1);
+    state.polygon = state.variants[state.variant].polygon;
+    hoverVertex = -1;
+    changed();
+  }
+
+  $('#variantSelect').addEventListener('change', e => { if (!running) selectVariant(+e.target.value); });
+  $('#btnVarAdd').addEventListener('click', () => {
+    if (running) return;
+    const name = prompt('Nom de la nouvelle variante (copie du plan actuel) :', `Variante ${(state.variants ? state.variants.length : 1) + 1}`);
+    if (!name) return;
+    ensureVariants();
+    state.variants.push({ name: name.trim() || 'Variante', polygon: state.polygon.map(p => ({ x: p.x, y: p.y })) });
+    selectVariant(state.variants.length - 1);
+  });
+  $('#btnVarRename').addEventListener('click', () => {
+    if (running) return;
+    const name = prompt('Nouveau nom de la variante :', variantName());
+    if (!name) return;
+    ensureVariants();
+    state.variants[state.variant].name = name.trim() || state.variants[state.variant].name;
+    changed(false);
+  });
+  $('#btnVarDel').addEventListener('click', () => {
+    if (running || !state.variants || state.variants.length < 2) return;
+    if (!confirm(`Supprimer la variante « ${variantName()} » ?`)) return;
+    state.variants.splice(state.variant, 1);
+    selectVariant(Math.max(0, state.variant - 1));
+  });
+
   /** À appeler après toute modification de l'état. */
   function changed(rerenderTables = true) {
     invalidate();
     save();
     syncInputs();
+    renderVariants();
     if (rerenderTables) renderTables(); else { const w = G.selfIntersections(state.polygon); $('#polyWarning').hidden = !w.length; if (w.length) renderTables(); }
     requestDraw();
   }
@@ -535,7 +598,8 @@
     setBusy(true);
     $('#btnRun').disabled = true; $('#btnStop').hidden = false; $('#progress').hidden = false;
     anim.playing = false;
-    const W = G.buildWorld(state.polygon, state.obstacles);
+    const worldFor = vert => G.buildWorld(state.polygon,
+      state.obstacles.filter(o => !(o.under > 0 && vert + Math.max(0, state.params.margin || 0) <= o.under)));
     const prec = PRECISION[state.params.precision] || PRECISION.normal;
     const margin = Math.max(0, state.params.margin || 0);
     results = os.map(o => Object.assign({}, o, { status: 'wait', msg: 'En attente…' }));
@@ -552,6 +616,7 @@
       }
       r.status = 'run'; r.msg = 'Recherche en cours…'; renderResults();
       const t0 = performance.now();
+      const W = worldFor(r.vert);
       const search = new P.Search(W, r.shape, { res: prec.res, angStep: prec.ang, start: state.start, goal: state.goal, weight: 2, maxExp: 3e7 });
       if (search.status === 'startBlocked') {
         r.status = 'ko'; r.blockPose = Object.assign({}, state.start);
@@ -628,9 +693,9 @@
     }
     const oks = results.filter(r => r.status === 'ok');
     if (running) showVerdict('empty', 'Calcul en cours…');
-    else if (oks.length) showVerdict('ok', `<b>✔ Le meuble peut passer</b><br>Position${oks.length > 1 ? 's' : ''} possible${oks.length > 1 ? 's' : ''} : ${oks.map(r => r.label.toLowerCase()).join(', ')}.`);
+    else if (oks.length) showVerdict('ok', `<b>✔ Le meuble peut passer</b> <span class="muted">(${escapeHtml(variantName())})</span><br>Position${oks.length > 1 ? 's' : ''} possible${oks.length > 1 ? 's' : ''} : ${oks.map(r => r.label.toLowerCase()).join(', ')}.`);
     else if (results.some(r => r.status === 'stopped')) showVerdict('empty', 'Simulation interrompue.');
-    else showVerdict('ko', `<b>✘ Le meuble ne passe pas</b><br>Aucune des positions essayées ne permet d'atteindre l'arrivée avec ${fmt(state.params.margin, 1)} cm de jeu.`);
+    else showVerdict('ko', `<b>✘ Le meuble ne passe pas</b> <span class="muted">(${escapeHtml(variantName())})</span><br>Aucune des positions essayées ne permet d'atteindre l'arrivée avec ${fmt(state.params.margin, 1)} cm de jeu.`);
 
     const badge = { ok: ['ok', '✔ Passe'], ko: ['ko', '✘ Bloqué'], na: ['na', '— Exclu'], run: ['run', '… Calcul'], wait: ['na', 'En attente'], stopped: ['na', 'Interrompu'] };
     $('#resultCards').innerHTML = results.map((r, i) => {
@@ -813,6 +878,7 @@
   /* ============================ Démarrage ============================ */
 
   syncInputs();
+  renderVariants();
   renderTables();
   renderResults();
   fitView();

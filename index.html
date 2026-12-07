@@ -32,7 +32,19 @@
       <p class="hint">Le plan est le contour <b>intérieur</b> de l'espace où le meuble peut circuler (palier, couloir, pièce d'arrivée), en centimètres.
         Mesurez les <b>passages libres</b> des portes (huisserie, chambranle et porte ouverte déduits).</p>
 
-      <details class="sub" open>
+      <div class="variants">
+        <label>Variante du plan
+          <select id="variantSelect"></select>
+        </label>
+        <div class="vbtns">
+          <button id="btnVarAdd" class="ghost" title="Copier le plan actuel dans une nouvelle variante">＋ Nouvelle variante</button>
+          <button id="btnVarRename" class="ghost">Renommer</button>
+          <button id="btnVarDel" class="ghost">Supprimer</button>
+        </div>
+        <p class="hint small">Une variante est une autre version du plan (porte dégondée, passage par chez les voisins…). Le meuble, le départ et l'arrivée sont communs à toutes les variantes.</p>
+      </div>
+
+      <details class="sub">
         <summary>Générer un couloir type (en L)</summary>
         <div class="grid2">
           <label>Porte d'entrée (passage)<input type="number" data-bind="template.entryDoor" min="10" step="0.5"><i>cm</i></label>
@@ -59,8 +71,8 @@
 
       <details class="sub">
         <summary>Obstacles fixes (<span id="obsCount">0</span>)</summary>
-        <p class="hint small">Radiateur, meuble qui reste en place, colonne… (rectangles). Glissez-les sur le plan.</p>
-        <div class="tablewrap"><table class="vtable"><thead><tr><th>Nom</th><th>x</th><th>y</th><th>larg.</th><th>prof.</th><th></th></tr></thead><tbody id="obsBody"></tbody></table></div>
+        <p class="hint small">Radiateur, battant de porte ouvert, colonne… (rectangles). Glissez-les sur le plan. « Dessous » : hauteur libre sous l'obstacle (placard mural) ; 0 = obstacle du sol au plafond. Un meuble porté plus bas que ce dessous passe sous l'obstacle.</p>
+        <div class="tablewrap"><table class="vtable"><thead><tr><th>Nom</th><th>x</th><th>y</th><th>larg.</th><th>prof.</th><th title="Hauteur du dessous (0 = du sol au plafond)">dessous</th><th></th></tr></thead><tbody id="obsBody"></tbody></table></div>
         <button id="btnAddObs" class="wide ghost">+ Ajouter un obstacle</button>
       </details>
     </details>

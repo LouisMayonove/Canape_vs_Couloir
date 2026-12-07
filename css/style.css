@@ -98,6 +98,9 @@ legend { font-size: 12px; color: var(--muted); padding: 0 4px; }
 .vtable button { padding: 2px 7px; font-size: 12px; }
 .vtable tr.hl td { background: var(--accent-soft); }
 
+.variants { border: 1px solid var(--line); border-radius: 8px; padding: 10px; margin-bottom: 4px; background: #fbfaf7; }
+.variants .vbtns { display: flex; gap: 6px; margin: 8px 0 6px; flex-wrap: wrap; }
+.variants .vbtns button { padding: 5px 9px; font-size: 12px; }
 .runrow { display: flex; gap: 8px; margin-top: 10px; }
 .runrow .primary { flex: 1; justify-content: center; padding: 10px; font-size: 14px; }
 .progress { margin-top: 10px; }
